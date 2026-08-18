@@ -8,6 +8,17 @@ pi# Feature Specification: Task Management
 
 **Input**: User description: "Create specification for the new feature I went to create and all the details about it exist in @docs/task_management_feature.md"
 
+## Clarifications
+
+### Session 2026-08-18
+
+- Q: Can users edit or delete existing tasks? → A: Deletion is allowed but ONLY from the Weekly view; tasks in the day/Today view cannot be deleted. (Editing is resolved separately in the Question 3 clarification.)
+- Q: How are weekly scheduled drafts promoted to the daily schedule, and what is the Notification Service's role? → A: The separate Notification/Accountability Service (out of scope for implementation) is the trigger: on the scheduled day it sends an accept/decline prompt. Accepting opens the day's task-creation page to fill in the task details; declining leaves the draft unscheduled for that day.
+- Q: What details are required when scheduling a weekly task versus filled on the day? → A: Option A — title and target day captured at scheduling; time and deep-work/specific-time type filled when the user accepts the prompt. Refinement: a local interactive notification is sent one day before the scheduled date ('Do you want to list the task tomorrow?'); accepting opens the task-addition screen. For multiple tasks on the same day, only the first triggers a notification, after which tasks are auto-assigned sequentially for the user to fill in.
+- Q: Can users edit a task's details (title, time, type) after creation? → A: Editing of task details is prohibited. The only permitted modification is changing a specific-time task's scheduled time by dragging its card to another hour within the Today timeline (analogous to the weekly day-drag); this updates the `time` field only. Title, description, and deep-work/specific-time type remain immutable.
+- Q: What should the Today and Weekly views show when there are no tasks? → A: Option A — a friendly empty-state prompt with the add-task action visible on each view (e.g., 'No tasks today — tap + to add one' / 'Plan your week — nothing scheduled yet'), styled in the glassmorphism/RTL visual language.
+- Q: What happens when a specific-time task is dragged onto an hour that already holds another task? → A: Option A — overlap is allowed; multiple tasks may share the same time and their cards stack on the Today timeline (no conflict blocking). Weekly day-drops already permit many tasks per day.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Add and schedule a task (Priority: P1)
@@ -16,8 +27,7 @@ A user creates a new task and decides when it should run. They are first asked
 whether the task is for **today** or for **another day**. If it is for today, they
 are then asked about the *nature of the task's time*: a **deep-work block**
 (morning or evening focus session) or a **specific time** (a precise moment with
-its own card on the timeline). If the task is for a future day, it is simply saved
-as a scheduled draft for that day.
+its own card on the timeline). If the task is for a future day, it is saved as a scheduled draft (title + target day). One day before the scheduled date, the separate Notification Service sends a proactive confirmation ('Do you want to list the task tomorrow?'). Accepting opens the task-addition page (pre-seeded to that date) so the user fills in the time and deep-work/specific-time type; declining leaves the draft unscheduled. When several tasks share the same day, only the first prompts, then the remaining tasks are auto-assigned sequentially for the user to fill in.
 
 **Why this priority**: Adding a task is the entry point to the entire feature.
 Without it, nothing else (tracking, completing, rescheduling) is possible, so it
@@ -40,7 +50,7 @@ appear on their intended surfaces.
 The Today screen shows the current day as an hourly timeline. Deep-work tasks
 appear inside morning and evening focus blocks; specific-time tasks appear as
 timed cards at their exact minutes. The user can start a focus session for a
-deep-work task, work through it, and mark it complete. A task that is not
+deep-work task, work through it, and mark it complete. A specific-time task may be re-timed by dragging its card to another hour on the timeline (only its time changes). A task that is not
 completed is recorded as failed rather than silently lost. Each new day starts
 clean: the previous day's tasks are no longer shown.
 
@@ -92,6 +102,7 @@ past-day rules.
 - What if a user drops a task on a past day? The action is blocked to protect daily isolation.
 - What if a user reschedules a task? Only the date changes — the title, description, time, and status are preserved.
 - What if a user drops a task on the same day it already belongs to? No change is made and no data is rewritten.
+- What if a user tries to delete a task from the day/Today view? Deletion is not permitted there; it is available only in the Weekly view.
 
 ## Requirements *(mandatory)*
 
@@ -111,6 +122,14 @@ past-day rules.
 - **FR-012**: System MUST treat a same-day drop as a no-op: no visible change and no data rewrite.
 - **FR-013**: The Weekly view MUST display tasks scheduled for upcoming days and support drag-and-drop rescheduling.
 - **FR-014**: The Today view MUST present deep-work tasks within morning and evening focus blocks and specific-time tasks as timed cards, using distinct visual treatment (morning block, evening block, specific-time card).
+- **FR-015**: System MUST allow users to delete a task from the Weekly view.
+- **FR-016**: System MUST NOT permit deletion of tasks from the day/Today view; deletion is restricted to the Weekly view.
+- **FR-017**: System MUST support promoting a weekly scheduled draft into the daily schedule. One day before the scheduled date, a local interactive notification MUST ask the user to confirm listing the task for the next day ('Do you want to list the task tomorrow?'); accepting opens the task-addition screen (pre-seeded to the draft's date) for the user to fill in the time and deep-work/specific-time type, while declining leaves the draft unscheduled. The notification is delivered by the separate Notification Service (implemented out of scope), which this feature relies on as the promotion trigger.
+- **FR-018**: When multiple tasks are scheduled for the same day, the system MUST send a notification for only the first task; after the user fills it in, the remaining tasks MUST be auto-assigned sequentially so the user fills in each one in turn.
+- **FR-019**: System MUST allow a user to change a specific-time task's scheduled time by dragging its card to a different hour within the Today timeline; this MUST update only the `time` field and leave all other attributes unchanged.
+- **FR-020**: System MUST NOT permit editing of a task's title, description, or deep-work/specific-time type after creation; tasks are immutable except for the deletion rule (FR-015/FR-016) and the intra-day time change (FR-019).
+- **FR-021**: System MUST display a friendly empty-state prompt with a visible add-task action on the Today view when there are no tasks for the day, and on the Weekly view when there are no scheduled tasks, using the glassmorphism/RTL visual language.
+- **FR-022**: System MUST allow multiple tasks to share the same time on the Today timeline; when a specific-time task is dragged onto an occupied hour, the drop MUST succeed and the cards MUST stack/overlap on the timeline (no conflict blocking).
 
 ### Key Entities *(include if feature involves data)*
 
@@ -132,6 +151,8 @@ past-day rules.
 - Tasks are personal and stored only on the user's device; this feature includes no account, cloud sync, or sharing (offline-first).
 - The app presents content right-to-left for Arabic-speaking users and uses a consistent glass-style visual language.
 - The **Notification / Accountability Service** and the **Statistics** page are separate features and are explicitly out of scope for this specification; they will be specified and built later.
+- Although the Notification Service is implemented separately and out of scope here, this feature depends on it as the trigger that promotes a weekly scheduled draft to the daily schedule: one day before the scheduled date it delivers a proactive accept/decline prompt ('Do you want to list the task tomorrow?'), and accepting launches the day's task-creation page; for several tasks on the same day only the first prompts, then tasks are auto-assigned sequentially.
+- A weekly scheduled draft is a lightweight record (at minimum a title and target date) that is completed into a full Task (with time and deep-work/specific-time type, status defaulting to `pending`) upon promotion; it is not required to satisfy FR-001 until it is promoted into the daily schedule.
 - Deep-work sessions use a 25-minute focus / 5-minute break pattern by default.
 - This feature owns the **Today** and **Weekly** surfaces; the third app tab (Statistics) belongs to a different feature.
 - All underlying data is retained locally so that future features (e.g., Statistics) can read historical task records.
