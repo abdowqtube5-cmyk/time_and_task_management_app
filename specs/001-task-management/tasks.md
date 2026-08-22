@@ -1,4 +1,4 @@
-# Tasks: Task Management
+p# Tasks: Task Management
 
 **Input**: Design documents from `/specs/001-task-management/`
 
@@ -10,7 +10,7 @@
 
 ## Format: `[ID] [P?] [Story] Description`
 
-- **[P]**: Can run in parallel (different files, no dependencies)
+- **[P]**: Parallel-safe — touches a different file from its siblings and can be executed by a separate developer **once its stated `depends on` prerequisites are met**. A `[P]` task still honors its dependency notes before it runs.
 - **[Story]**: Which user story this task belongs to (US1, US2, US3)
 - Include exact file paths in descriptions
 
@@ -41,14 +41,14 @@ Mobile (Flutter) per plan.md:
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T004 [P] Define domain entities `TaskStatus` (enum), `TaskEntity`, `WeeklyDraftEntity` in `lib/features/task/domain/entities/` (pure Dart, Principle II).
-- [ ] T005 [P] Define repository interfaces `TaskRepository` and `WeeklyDraftRepository` in `lib/features/task/domain/repositories/` (Principle II).
-- [ ] T006 [P] Define Hive models `TaskModel` + `WeeklyDraftModel` (`@HiveType`) in `lib/features/task/data/models/` and generate adapters via `flutter pub run build_runner build --delete-conflicting-outputs` (depends on T004).
-- [ ] T007 [P] Implement `HiveTaskDataSource` applying the daily-isolation filter `date == today` internally in `lib/features/task/data/datasources/hive_task_datasource.dart` (Principle VII; depends on T005, T006).
-- [ ] T008 [P] Implement repository impls `TaskRepositoryImpl` + `WeeklyDraftRepositoryImpl` in `lib/features/task/data/repositories/` (depends on T005, T006, T007).
-- [ ] T009 [P] Create `TaskBinding` registering repositories + datasources via `Get.lazyPut`/`Get.put` in `lib/features/task/presentation/bindings/task_binding.dart` (Principle V; depends on T008).
+- [ ] T004 [P] Define domain entities `TaskStatus` (enum), `TaskEntity` (specific-time), `WeeklyDraftEntity`, and the dedicated deep-work schedule entities `BlockPeriod` (enum: `morning`/`evening`), `DeepWorkSession`, `DeepWorkBlockEntity` (date + period + range + sessions) in `lib/features/task/domain/entities/` (pure Dart, Principle II).
+- [ ] T005 [P] Define repository interfaces `TaskRepository`, `WeeklyDraftRepository`, and `DeepWorkScheduleRepository` (getBlocksForDate, addSession, completeSession, deleteSession) in `lib/features/task/domain/repositories/` (Principle II).
+- [ ] T006 [P] Define Hive models `TaskModel` + `WeeklyDraftModel` + `DeepWorkBlockModel`/`DeepWorkSessionModel`/`BlockPeriod` (`@HiveType`) in `lib/features/task/data/models/` and generate adapters via `flutter pub run build_runner build --delete-conflicting-outputs` (depends on T004).
+- [ ] T007 [P] Implement `HiveTaskDataSource` (specific-time tasks) and `HiveDeepWorkBlockDataSource` (deep-work blocks), both applying the daily-isolation filter `date == today` internally, in `lib/features/task/data/datasources/` (Principle VII; depends on T005, T006).
+- [ ] T008 [P] Implement repository impls `TaskRepositoryImpl` + `WeeklyDraftRepositoryImpl` + `DeepWorkScheduleRepositoryImpl` in `lib/features/task/data/repositories/` (depends on T005, T006, T007).
+- [ ] T009 [P] Create `TaskBinding` registering repositories (`TaskRepository`, `WeeklyDraftRepository`, `DeepWorkScheduleRepository`) + datasources via `Get.lazyPut`/`Get.put` in `lib/features/task/presentation/bindings/task_binding.dart` (Principle V; depends on T008).
 - [ ] T010 [P] Create app shell with 3-tab bottom nav (Today, Weekly, Statistics placeholder) and GetX route table `AppPages` (`/today`, `/weekly`, `/task/add`, `/focus-session`) in `lib/app/` (Principle IV).
-- [ ] T011 [P] Unit tests for domain entities (validation) and repository contracts (fakes) in `test/unit/` (constitution mandate; depends on T004, T005).
+- [ ] T011 [P] Unit tests for domain entities (validation, incl. `DeepWorkBlockEntity`/`BlockPeriod`) and repository contracts (fakes, incl. `DeepWorkScheduleRepository`) in `test/unit/` (constitution mandate; depends on T004, T005).
 
 **Checkpoint**: Foundation ready — user story implementation can now begin.
 
@@ -65,10 +65,10 @@ Mobile (Flutter) per plan.md:
 - [ ] T012 [US1] Implement `AddTaskUseCase` + `SaveDraftUseCase` in `lib/features/task/domain/usecases/` (depends on T004, T005).
 - [ ] T013 [US1] Implement `PromoteDraftUseCase` (resolves draft, navigates to `/task/add?draftId=`) in `lib/features/task/domain/usecases/` (Principle IX; depends on T005).
 - [ ] T014 [US1] Implement `TaskAddBinding` registering `AddTaskUseCase`, `SaveDraftUseCase`, `PromoteDraftUseCase`, `TaskAddController` in `lib/features/task/presentation/bindings/` (depends on T009, T012, T013).
-- [ ] T015 [US1] Implement `TaskAddController` (GetBuilder; today-vs-other-day choice, deep-work morning/evening vs specific time, pre-seed from `date`/`draftId`) in `lib/features/task/presentation/controllers/task_add_controller.dart` (depends on T014).
-- [ ] T016 [US1] Implement `TaskAddPage` UI (glassmorphism, RTL, choice flow, time picker, draft pre-seed) in `lib/features/task/presentation/pages/task_add_page.dart` (depends on T015, T003).
+- [ ] T015 [US1] Implement `TaskAddController` (GetBuilder; today-vs-other-day choice, **assign to `morning`/`evening` deep-work block vs create a specific-time task**, pre-seed from `date`/`draftId`) in `lib/features/task/presentation/controllers/task_add_controller.dart` (depends on T014). Implements FR-018 sequential chaining: after a draft is promoted, auto-load the next unscheduled draft for that date via `WeeklyDraftRepository.getDraftsForDate(targetDate)` and chain the task-add flow until none remain.
+- [ ] T016 [US1] Implement `TaskAddPage` UI (glassmorphism, RTL, choice flow: deep-work block [morning/evening] vs specific-time with time picker, draft pre-seed) in `lib/features/task/presentation/pages/task_add_page.dart` (depends on T015, T003).
 - [ ] T017 [US1] Wire `/task/add` route (`TaskAddBinding` + `TaskAddPage`) into `AppPages` in `lib/app/` (depends on T010, T016, T014).
-- [ ] T018 [US1] Unit tests for `AddTaskUseCase`, `SaveDraftUseCase`, `PromoteDraftUseCase` in `test/unit/` (constitution mandate; depends on T012, T013).
+- [ ] T018 [US1] Unit tests for `AddTaskUseCase`, `SaveDraftUseCase`, `PromoteDraftUseCase`, `AddDeepWorkSessionUseCase`, and FR-018 chaining behavior (only the first draft promotes, remaining chain via `getDraftsForDate`) in `test/unit/` (constitution mandate; depends on T012, T013, T015).
 
 **Checkpoint**: User Story 1 should be fully functional and testable independently.
 
@@ -82,13 +82,13 @@ Mobile (Flutter) per plan.md:
 
 ### Implementation for User Story 2
 
-- [ ] T019 [US2] Implement `GetTodayTasksUseCase` (applies `date == today` filter) + `CompleteTaskUseCase` in `lib/features/task/domain/usecases/` (depends on T004, T005).
+- [ ] T019 [US2] Implement `GetTodayTasksUseCase` (applies `date == today` filter, specific-time tasks) + `CompleteTaskUseCase` + `GetDeepWorkBlocksUseCase` (applies `date == today`, renders the dedicated schedule) + `CompleteDeepWorkSessionUseCase` in `lib/features/task/domain/usecases/` (depends on T004, T005).
 - [ ] T020 [US2] Implement `RetimeTaskUseCase` (updates `time` only, FR-019) in `lib/features/task/domain/usecases/` (depends on T004, T005).
-- [ ] T021 [US2] Implement `TodayBinding` registering `GetTodayTasksUseCase`, `CompleteTaskUseCase`, `RetimeTaskUseCase`, `TodayController`, `FocusSessionController` in `lib/features/task/presentation/bindings/` (depends on T009, T019, T020).
-- [ ] T022 [US2] Implement `TodayController` (GetBuilder; holds today tasks; retime drag handler) + `FocusSessionController` (25/5 `Timer`, `onClose` disposes `Timer`, explicit complete/fail confirm) in `lib/features/task/presentation/controllers/` (Principle VI; depends on T021, T019).
-- [ ] T023 [US2] Implement `TodayPage` + `FocusSessionPage` UI: `HourlyTimeline` widget, `DeepWorkBlock` (morning/evening), `TaskCard` (specific-time, draggable hour→hour, stacks on overlap per FR-022), `EmptyState` (FR-021) in `lib/features/task/presentation/pages/` and widgets (depends on T022, T003, T020).
-- [ ] T024 [US2] Wire `/today` + `/focus-session` routes (`TodayBinding`/`FocusSessionBinding` + pages) into `AppPages` in `lib/app/` (depends on T010, T023, T021).
-- [ ] T025 [US2] Unit tests for `GetTodayTasksUseCase`, `CompleteTaskUseCase`, `RetimeTaskUseCase` in `test/unit/` (constitution mandate; depends on T019, T020).
+- [ ] T021 [US2] Implement `TodayBinding` registering `GetTodayTasksUseCase`, `CompleteTaskUseCase`, `RetimeTaskUseCase`, `GetDeepWorkBlocksUseCase`, `CompleteDeepWorkSessionUseCase`, `TodayController`, `DeepWorkScheduleController`, `FocusSessionController` in `lib/features/task/presentation/bindings/` (depends on T009, T019, T020).
+- [ ] T022 [US2] Implement `TodayController` (GetBuilder; holds today specific-time tasks; retime drag handler) + `DeepWorkScheduleController` (GetBuilder; holds `DeepWorkBlock` entities for today) + `FocusSessionController` (25/5 `Timer` operating on a `DeepWorkSession`, `onClose` disposes `Timer`, explicit complete/fail confirm) in `lib/features/task/presentation/controllers/` (Principle VI; depends on T021, T019).
+- [ ] T023 [US2] Implement `TodayPage` + `FocusSessionPage` UI: `HourlyTimeline` widget (specific-time cards), `DeepWorkBlock` (rendered from `DeepWorkBlockEntity`, morning/evening, holds `DeepWorkSession`s), `TaskCard` (specific-time, draggable hour→hour, stacks on overlap per FR-022), `EmptyState` (FR-021) in `lib/features/task/presentation/pages/` and widgets (depends on T022, T003, T020).
+- [ ] T024 [US2] Wire `/today` + `/focus-session` routes (`TodayBinding` — which already registers `FocusSessionController` per T021 — + pages) into `AppPages` in `lib/app/` (depends on T010, T023, T021).
+- [ ] T025 [US2] Unit tests for `GetTodayTasksUseCase`, `CompleteTaskUseCase`, `RetimeTaskUseCase`, `GetDeepWorkBlocksUseCase`, `CompleteDeepWorkSessionUseCase` in `test/unit/` (constitution mandate; depends on T019, T020).
 
 **Checkpoint**: User Stories 1 AND 2 (the core daily loop) should both work independently.
 
@@ -102,12 +102,12 @@ Mobile (Flutter) per plan.md:
 
 ### Implementation for User Story 3
 
-- [ ] T026 [US3] Implement `GetWeeklyItemsUseCase` (drafts + future tasks) + `RescheduleTaskUseCase` (date only, FR-009) + `DeleteTaskUseCase`/`DeleteDraftUseCase` in `lib/features/task/domain/usecases/` (depends on T004, T005).
+- [ ] T026 [US3] Implement `GetWeeklyItemsUseCase` (drafts + future tasks + future deep-work blocks) + `RescheduleTaskUseCase` (date only, FR-009) + `DeleteTaskUseCase`/`DeleteDraftUseCase` + `DeleteDeepWorkSessionUseCase` (weekly-only, FR-015/16) in `lib/features/task/domain/usecases/` (depends on T004, T005).
 - [ ] T027 [US3] Implement `WeeklyBinding` registering above usecases + `WeeklyController` in `lib/features/task/presentation/bindings/` (depends on T009, T026).
-- [ ] T028 [US3] Implement `WeeklyController` (GetBuilder; drag day→day handlers, categorize-on-today-drop FR-010, past-day reject FR-011, same-day no-op FR-012, delete weekly-only FR-015/16) in `lib/features/task/presentation/controllers/weekly_controller.dart` (depends on T027, T026).
+- [ ] T028 [US3] Implement `WeeklyController` (GetBuilder; drag day→day handlers, categorize-on-today-drop FR-010, past-day reject FR-011, same-day no-op FR-012, delete weekly-only FR-015/16 for tasks, drafts, and deep-work sessions) in `lib/features/task/presentation/controllers/weekly_controller.dart` (depends on T027, T026).
 - [ ] T029 [US3] Implement `WeeklyPage` UI: `WeeklyGrid` (days), draggable task cards (`Draggable`/`DragTarget` day→day), categorization bottom sheet (FR-010), delete affordance (weekly only), `EmptyState` (FR-021) in `lib/features/task/presentation/pages/weekly_page.dart` and widgets (depends on T028, T003, T026).
 - [ ] T030 [US3] Wire `/weekly` route (`WeeklyBinding` + `WeeklyPage`) into `AppPages` in `lib/app/` (depends on T010, T029, T027).
-- [ ] T031 [US3] Unit tests for `GetWeeklyItemsUseCase`, `RescheduleTaskUseCase`, `DeleteTaskUseCase` in `test/unit/` (constitution mandate; depends on T026).
+- [ ] T031 [US3] Unit tests for `GetWeeklyItemsUseCase`, `RescheduleTaskUseCase`, `DeleteTaskUseCase`, `DeleteDeepWorkSessionUseCase` in `test/unit/` (constitution mandate; depends on T026).
 
 **Checkpoint**: All user stories should now be independently functional.
 
@@ -118,7 +118,7 @@ Mobile (Flutter) per plan.md:
 **Purpose**: Improvements that affect multiple user stories
 
 - [ ] T032 [P] Run `flutter analyze`; verify no `.obs`/`Obx`, GetX routing only, `onClose` disposes resources (constitution gates).
-- [ ] T033 [P] Run `quickstart.md` validation scenarios (flutter test test/unit + manual on device).
+- [ ] T033 [P] Run `quickstart.md` validation scenarios (flutter test test/unit + manual on device). Explicitly verify **SC-001** (add + schedule a task in < 30 s, quickstart scenario 2) and the plan **Performance Goals** (UI interactions < 100 ms, Today timeline 60 fps) via manual timing/benchmark; record results in the PR.
 - [ ] T034 [P] Update `README.md` to reference the constitution + feature (constitution `TODO(README)`).
 - [ ] T035 [P] Integration check: daily-isolation + midnight rollover + offline-first (no network) via `test/integration/` or manual.
 

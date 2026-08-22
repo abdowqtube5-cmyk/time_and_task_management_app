@@ -77,17 +77,19 @@ lib/
 └── features/
     └── task/
         ├── domain/
-        │   ├── entities/   # task_entity.dart, weekly_draft_entity.dart, task_status.dart
+        │   ├── entities/   # task_entity.dart, weekly_draft_entity.dart, task_status.dart, deep_work_block_entity.dart, deep_work_session.dart, block_period.dart
         │   ├── repositories/ # task_repository.dart, weekly_draft_repository.dart
         │   └── usecases/   # add_task, get_today_tasks, get_weekly_items, reschedule_task,
+        │                   #   get_deep_work_blocks, add_deep_work_session, complete_deep_work_session, delete_deep_work_session
         │                   #   complete_task, delete_task, retime_task, promote_draft
         ├── data/
-        │   ├── models/      # task_model.dart (Hive), weekly_draft_model.dart (Hive)
-        │   ├── datasources/ # hive_task_datasource.dart (applies daily-isolation filter)
-        │   └── repositories/ # task_repository_impl.dart, weekly_draft_repository_impl.dart
+        │   ├── models/      # task_model.dart (Hive), weekly_draft_model.dart (Hive), deep_work_block_model.dart (Hive)
+        │   ├── datasources/ # hive_task_datasource.dart, hive_deep_work_block_datasource.dart (both apply daily-isolation filter)
+        │   └── repositories/ # task_repository_impl.dart, weekly_draft_repository_impl.dart, deep_work_schedule_repository_impl.dart
         └── presentation/
             ├── bindings/    # task_binding.dart (registers all usecases/controllers/repos)
             ├── controllers/ # today_controller, weekly_controller, task_add_controller,
+            │   #   deep_work_schedule_controller
             │                #   focus_session_controller
             ├── pages/       # today_page, weekly_page, task_add_page, focus_session_page
             └── widgets/     # hourly_timeline, task_card, deep_work_block, empty_state,

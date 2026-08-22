@@ -47,11 +47,47 @@ Lightweight scheduled draft for a future day (not yet promoted).
 
 `pending`, `completed`, `failed`
 
+### DeepWorkBlockEntity (dedicated work schedule)
+
+A separate, dedicated schedule for focused deep work — distinct from specific-time
+tasks, which each occupy their own timeline slot. One `DeepWorkBlockEntity` exists
+per `date` + `period` combination.
+
+| Field | Type | Rule |
+|-------|------|------|
+| `id` | `String` (UUID) | Primary key |
+| `date` | `String` (YYYY-MM-DD) | Daily-isolation key (`date == today`) |
+| `period` | `BlockPeriod` (enum) | `morning` \| `evening` |
+| `startTime` | `String` (HH:mm) | Block start (default per constitution; configurable later) |
+| `endTime` | `String` (HH:mm) | Block end |
+| `sessions` | `List<DeepWorkSession>` | Deep-work tasks within this block |
+
+**DeepWorkSession** (nested)
+
+| Field | Type | Rule |
+|-------|------|------|
+| `id` | `String` (UUID) | Primary key |
+| `title` | `String` | Non-empty |
+| `description` | `String?` | Optional notes |
+| `status` | `TaskStatus` | `pending` \| `completed` \| `failed` |
+
+**Validation**
+- `date` matches `YYYY-MM-DD`.
+- `period` ∈ {`morning`, `evening`} (FR-005, FR-014).
+- `startTime` < `endTime`.
+- Each `session.title` non-empty; `session.status` ∈ {`pending`, `completed`, `failed`}.
+- Sessions have **no individual `time`** — they render inside the block (FR-014).
+
+### BlockPeriod (enum)
+
+`morning`, `evening`
+
 ## Relationships
 
-- `WeeklyDraftEntity` (1 → 1, consumed into) `TaskEntity` on promotion: a draft
-  with `targetDate = D`, when accepted on `D-1`, produces a `Task` dated `D` with
-  `status = pending`; the draft is removed.
+- `WeeklyDraftEntity` (1 → 1, consumed into) a scheduled unit on promotion: a draft
+  with `targetDate = D`, when accepted on `D-1`, produces either a specific-time `Task`
+  (dated `D`, with a `time`) or a `DeepWorkSession` inside a `DeepWorkBlock` (dated `D`,
+  `morning`/`evening`); `status = pending`; the draft is removed.
 - `TaskEntity.date` is the isolation key. The Data layer filters `date == today`
   for the Today view and `date >= today` (future) for the Weekly view.
 
@@ -73,6 +109,12 @@ WeeklyDraftRepository
   getDraftsForDate(date)              -> List<WeeklyDraftEntity>  # for FR-018 chaining
   promoteDraft(id)                    -> TaskEntity          # draft -> task (FR-017)
   deleteDraft(id)
+
+DeepWorkScheduleRepository
+  getBlocksForDate(date)                 -> List<DeepWorkBlockEntity>  # applies date == today
+  addSession(blockId, DeepWorkSession)   -> DeepWorkBlockEntity         # FR-005
+  completeSession(sessionId, TaskStatus) -> DeepWorkBlockEntity         # FR-007
+  deleteSession(sessionId)                                                  # weekly-only (FR-015/16)
 ```
 
 ## Data models (Hive-bound, map 1:1 to entities)
@@ -80,12 +122,14 @@ WeeklyDraftRepository
 - `TaskModel` — `@HiveType`; fields `id`/`title`/`description`/`date`/`time`/
   `status`; `status` via a `@HiveType` enum adapter.
 - `WeeklyDraftModel` — `@HiveType`; fields `id`/`title`/`targetDate`/`createdAt`.
+- `DeepWorkBlockModel` — `@HiveType`; fields `id`/`date`/`period`/`startTime`/`endTime`/`sessions`; `period` via a `@HiveType` `BlockPeriod` adapter; `sessions` is a list of `DeepWorkSessionModel` (`@HiveType`: `id`/`title`/`description`/`status`).
 
 Both MUST map exactly to their entities (constitution schema rule).
 
 ## Lifecycle / state notes
 
 - **Creation**: today task → `Task` (`pending`); future → `WeeklyDraft`.
+- **Deep-work schedule**: a `DeepWorkBlock` (morning/evening) is created for a `date`; `DeepWorkSession`s are added to it (FR-005) and completed/failed explicitly (FR-007). Sessions have no individual `time`; they live inside the block. Deletion of a session is weekly-only (FR-015/16).
 - **Promotion**: `WeeklyDraft` → `Task` (`pending`) on accept (FR-017). For
   multiple drafts on the same day, only the first is prompted; the rest chain
   sequentially via `getDraftsForDate` (FR-018).
